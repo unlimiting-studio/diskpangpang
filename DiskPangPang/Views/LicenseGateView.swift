@@ -91,7 +91,7 @@ struct LicenseGateView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(AppTheme.textTertiary)
 
-                Link("구매하기", destination: URL(string: "https://buy.polar.sh/polar_cl_Jq3WmvzFD48mMuTbVuKcGX79iBhUQA2cD8swI3GcdPP")!)
+                Link("구매하기", destination: URL(string: "https://buy.polar.sh/polar_cl_F8KJ3RnRm49uNMZnLkTYSHMZJauGu289AoXxg0YXDCq")!)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(AppTheme.accent)
             }
