@@ -28,7 +28,13 @@ enum LicenseStatus {
 final class LicenseService {
     static let shared = LicenseService()
 
-    private let organizationId = "4f4403a6-7515-4a25-a081-ff41be227676"
+    /// 라이선스를 판 Polar 조직. 2027년 1월에 DiskPangPang 전용 조직으로 옮겼고,
+    /// 그 전에 판 키는 기존 조직(Unlimiting Studio)에만 있으므로 둘 다 찾는다.
+    private let organizationIds = [
+        "3f0705ba-d665-4da6-ab8e-322f999ac9a8",
+        "4f4403a6-7515-4a25-a081-ff41be227676",
+    ]
+    private let polarVersion = "2026-10"
     private let validateURL = "https://api.polar.sh/v1/customer-portal/license-keys/validate"
     private let activateURL = "https://api.polar.sh/v1/customer-portal/license-keys/activate"
 
@@ -49,8 +55,8 @@ final class LicenseService {
 
     func activate(key: String) async -> LicenseStatus {
         // First validate the key
-        let validateResult = await validate(key: key)
-        guard case .valid = validateResult else {
+        let (validateResult, organizationId) = await findLicense(key: key)
+        guard case .valid = validateResult, let organizationId else {
             return validateResult
         }
 
@@ -63,6 +69,7 @@ final class LicenseService {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(polarVersion, forHTTPHeaderField: "Polar-Version")
 
         let body: [String: Any] = [
             "key": key,
@@ -94,6 +101,21 @@ final class LicenseService {
     }
 
     func validate(key: String) async -> LicenseStatus {
+        await findLicense(key: key).status
+    }
+
+    /// 키가 있는 조직을 찾아 상태와 함께 돌려준다. 404(그 조직에 없는 키)일 때만 다음 조직을 본다.
+    private func findLicense(key: String) async -> (status: LicenseStatus, organizationId: String?) {
+        for organizationId in organizationIds {
+            if let status = await validate(key: key, organizationId: organizationId) {
+                return (status, organizationId)
+            }
+        }
+        return (.invalid("유효하지 않은 라이선스 키입니다"), nil)
+    }
+
+    /// 그 조직에 없는 키면 nil이다.
+    private func validate(key: String, organizationId: String) async -> LicenseStatus? {
         guard let url = URL(string: validateURL) else {
             return .error("잘못된 URL")
         }
@@ -101,6 +123,7 @@ final class LicenseService {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(polarVersion, forHTTPHeaderField: "Polar-Version")
 
         var body: [String: Any] = [
             "key": key,
@@ -127,7 +150,7 @@ final class LicenseService {
                     return .invalid("라이선스가 비활성화 상태입니다 (\(result.status))")
                 }
             } else if httpResponse.statusCode == 404 {
-                return .invalid("유효하지 않은 라이선스 키입니다")
+                return nil
             } else {
                 return .invalid("검증 실패 (코드: \(httpResponse.statusCode))")
             }
